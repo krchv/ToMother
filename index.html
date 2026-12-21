@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ToMother</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas" width="900" height="500"></canvas>
+
+    <!-- Верхняя панель с очками и кнопкой паузы -->
+    <div id="hud">
+      <div class="hud-left">
+        <div class="stat">Счёт: <span id="score">0</span></div>
+        <div class="stat">Уровень: <span id="stage">1</span></div>
+        <div class="stat">Рекорд: <span id="best-score">0</span></div>
+      </div>
+      <button type="button" id="pause-btn" class="icon-btn hidden" title="Пауза (Esc / P)">❚❚</button>
+    </div>
+
+    <!-- Всплывающее уведомление о новом уровне -->
+    <div id="stage-banner" class="hidden">Уровень 2!</div>
+
+    <!-- Стартовое меню -->
+    <div id="start-overlay" class="overlay">
+      <h1>ToMother</h1>
+      <p>Уворачивайся от клеток крови и плыви как можно дальше</p>
+      <div class="controls-hint">Управление: <b>W / S</b> или <b>↑ / ↓</b> • Пауза: <b>Esc / P</b></div>
+      <button type="button" id="start-btn">Начать заплыв</button>
+    </div>
+
+    <!-- Меню паузы -->
+    <div id="pause-overlay" class="overlay hidden">
+      <h2>Пауза</h2>
+      <p>Текущий счёт: <span id="pause-score">0</span></p>
+      <div class="btn-group">
+        <button type="button" id="resume-btn">Продолжить</button>
+        <button type="button" id="pause-restart-btn" class="secondary-btn">Рестарт</button>
+        <button type="button" id="pause-menu-btn" class="secondary-btn">В главное меню</button>
+      </div>
+    </div>
+
+    <!-- Экран проигрыша -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <h2>Путь прерван</h2>
+      <p>Твой результат: <span id="final-score">0</span></p>
+      <p class="best-line">Лучший рекорд: <span id="final-best">0</span></p>
+      <div class="btn-group">
+        <button type="button" id="restart-btn">Попробовать снова</button>
+        <button type="button" id="gameover-menu-btn" class="secondary-btn">В главное меню</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
