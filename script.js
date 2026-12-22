@@ -97,6 +97,153 @@ window.addEventListener('pointercancel', () => {
 });
 
 const langBtn = document.getElementById('lang-btn');
+const soundBtn = document.getElementById('sound-btn');
+let isMuted = localStorage.getItem('toMotherMuted') === 'true';
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function updateSoundBtn() {
+  soundBtn.textContent = isMuted ? '🔇' : '🔊';
+}
+updateSoundBtn();
+
+function playTone(freq, type, duration, endFreq = null, vol = 0.14) {
+  if (isMuted) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  if (endFreq) {
+    osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
+  }
+
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+// Мягкий подводный пульс при плавании (сам меняется в бусте и возвращается в норму!)
+function updateSwimSound(dt) {
+  if (!isRunning || isPaused || isMuted) return;
+
+  const isHyper = hyperTimer > 0;
+  const isWarning = isHyper && hyperTimer <= HYPER_WARN_THRESHOLD;
+
+  // В бусте пульс чаще, в обычном режиме — спокойный размеренный
+  swimPulseTimer -= dt;
+  const interval = isWarning ? 12 : isHyper ? 16 : 28;
+
+  if (swimPulseTimer <= 0) {
+    swimPulseTimer = interval;
+    if (isWarning) {
+      // Тревожное тиканье в последние 2 секунды
+      playTone(520, 'sine', 0.06, 440, 0.06);
+    } else if (isHyper) {
+      // Энергичный пульс гиперактивации
+      playTone(220, 'sine', 0.09, 290, 0.06);
+    } else {
+      // Спокойный глубокий подводный пульс (всегда возвращается сюда!)
+      playTone(85, 'sine', 0.12, 110, 0.05);
+    }
+  }
+}
+
+const sfx = {
+  // 1. Звук включения режима гиперактивации
+  hyperStart() {
+    playTone(240, 'triangle', 0.35, 760, 0.16);
+  },
+  // 2. Таран клетки крови
+  smash(combo) {
+    const baseFreq = Math.min(820, 260 + combo * 45);
+    playTone(baseFreq, 'triangle', 0.13, baseFreq * 1.5, 0.17);
+  },
+  // 3. Новый уровень
+  levelUp() {
+    playTone(440, 'sine', 0.12, null, 0.13);
+    setTimeout(() => playTone(554, 'sine', 0.12, null, 0.13), 100);
+    setTimeout(() => playTone(659, 'sine', 0.25, null, 0.14), 200);
+  },
+  // 4. Проигрыш
+  gameOver() {
+    playTone(220, 'sawtooth', 0.28, 65, 0.14);
+    setTimeout(() => playTone(140, 'triangle', 0.35, 45, 0.16), 120);
+  },
+  // 5. Появлении фруктозы
+  bonusSpawn() {
+  playTone(680, 'sine', 0.14, 960, 0.08);
+}
+};
+
+// Двухслойный генеративный саундтрек (тёплый бас + живая мелодия с паузами)
+const chordProgression = [
+  { bass: 174.61, notes: [349.23, 440.00, 523.25, 659.25] }, // Fmaj7
+  { bass: 164.81, notes: [329.63, 392.00, 493.88, 587.33] }, // Em7
+  { bass: 146.83, notes: [293.66, 349.23, 440.00, 523.25] }, // Dm7
+  { bass: 130.81, notes: [261.63, 329.63, 392.00, 493.88] }  // Cmaj7
+];
+
+let chordStep = 0;
+let melodyTimer = null;
+let bassTimer = null;
+
+function scheduleNextMelodyNote() {
+  if (!bgMusicActive) return;
+
+  const isHyper = hyperTimer > 0;
+  // Разная длина пауз (в мс), чтобы мелодия не звучала как метроном
+  const delays = isHyper ? new Array(220, 320, 440) : new Array(420, 560, 740);
+  const nextDelay = delays[Math.floor(Math.random() * delays.length)];
+
+  if (isRunning && !isPaused && !isMuted) {
+    // 25% шанс сделать естественную музыкальную паузу
+    if (Math.random() > 0.25) {
+      const currentChord = chordProgression[chordStep % chordProgression.length];
+      const note = currentChord.notes[Math.floor(Math.random() * currentChord.notes.length)];
+      // Иногда играем ноту на октаву выше для воздушности
+      const finalFreq = Math.random() > 0.78 ? note * 2 : note;
+      playTone(finalFreq, 'sine', 0.75, finalFreq * 1.003, 0.045);
+    }
+  }
+
+  melodyTimer = setTimeout(scheduleNextMelodyNote, nextDelay);
+}
+
+let bgMusicActive = false;
+
+function startBgMusic() {
+  if (bgMusicActive) return;
+  bgMusicActive = true;
+  chordStep = 0;
+
+  // Сразу запускаем первый мягкий басовый аккорд
+  const playBassChord = () => {
+    if (!isRunning || isPaused || isMuted) return;
+    const chord = chordProgression[chordStep % chordProgression.length];
+    playTone(chord.bass, 'triangle', 2.2, chord.bass * 0.998, 0.055);
+    playTone(chord.notes[0] / 2, 'sine', 2.0, null, 0.035);
+    chordStep++;
+  };
+
+  playBassChord();
+  bassTimer = setInterval(playBassChord, 2600);
+  scheduleNextMelodyNote();
+}
+
+function stopBgMusic() {
+  bgMusicActive = false;
+  clearInterval(bassTimer);
+  clearTimeout(melodyTimer);
+  bassTimer = null;
+  melodyTimer = null;
+}
 
 const translations = {
   en: {
@@ -315,10 +462,10 @@ function createCellBurst(x, y, pts) {
 function updateAndDrawPowerupsAndEffects(dt) {
   powerupSpawnTimer -= dt;
   if (powerupSpawnTimer <= 0) {
-    powerups.push({ x: canvas.width + 25, y: 40 + Math.random() * (canvas.height - 80), radius: 15, wobble: Math.random() * 6 });
-    powerupSpawnTimer = 840 + Math.random() * 360; // раз в 14–20 сек
-  }
-
+  powerups.push({ x: canvas.width + 25, y: 40 + Math.random() * (canvas.height - 80), radius: 15, wobble: Math.random() * 6 });
+  powerupSpawnTimer = 840 + Math.random() * 360;
+  sfx.bonusSpawn();
+}
   for (let i = powerups.length - 1; i >= 0; i--) {
     const p = powerups[i];
     p.x -= currentSpeed * 0.92 * dt;
@@ -343,11 +490,13 @@ function updateAndDrawPowerupsAndEffects(dt) {
       hyperTimer = HYPER_DURATION;
       hyperCombo = 0;
       score += 50;
+      sfx.hyperStart();
       showStageBanner(translations[currentLang].hyperBanner);
       createCellBurst(p.x, p.y, 50);
       powerups.splice(i, 1);
     } else if (p.x + p.radius < -25) {
       powerups.splice(i, 1);
+
     }
   }
 
@@ -412,7 +561,6 @@ function updateAndDrawEnemies(dt) {
   const minInterval = Math.max(16, 33 - stage * 2.5);
   if (spawnTimer <= 0) {
     spawnEnemy();
-    // Со 2-го уровня иногда спавним вторую клетку для более плотного потока
     if (stage >= 2 && Math.random() < 0.35) {
       spawnEnemy();
     }
@@ -444,12 +592,13 @@ function updateAndDrawEnemies(dt) {
     ctx.fill();
     ctx.restore();
 
-        const distance = Math.hypot(player.x - e.x, player.y - e.y);
+    const distance = Math.hypot(player.x - e.x, player.y - e.y);
     if (distance < e.radius + player.radiusY - 3) {
       if (hyperTimer > 0) {
         const pts = 50 + hyperCombo * 25;
         hyperCombo++;
         score += pts;
+        sfx.smash(hyperCombo);
         createCellBurst(e.x, e.y, pts);
         enemies.splice(i, 1);
         continue;
@@ -474,6 +623,7 @@ function checkStageProgression() {
     currentSpeed = Math.min(maxGameSpeed, baseSpeed + (stage - 1) * speedStep);
     stageEl.textContent = stage;
     showStageBanner(translations[currentLang].levelUp(stage));
+    sfx.levelUp();
   }
 }
 
@@ -510,22 +660,28 @@ function togglePause() {
   }
 }
 
-function goToMenu() {
-  powerups = []; burstParticles = []; floatingTexts = [];
-hyperTimer = 0; hyperCombo = 0; powerupSpawnTimer = 480;
-
-  isRunning = false;
-  isPaused = false;
-  resetInputs();
-  cancelAnimationFrame(animationId);
-
+function resetGameState() {
   enemies = [];
+  powerups = [];
+  burstParticles = [];
+  floatingTexts = [];
+  hyperTimer = 0;
+  hyperCombo = 0;
+  powerupSpawnTimer = 480;
   score = 0;
   stage = 1;
   campTime = 0;
   currentSpeed = baseSpeed;
   scoreEl.textContent = '0';
   stageEl.textContent = '1';
+}
+
+function goToMenu() {
+  isRunning = false;
+  isPaused = false;
+  resetInputs();
+  cancelAnimationFrame(animationId);
+  resetGameState();
 
   pauseOverlay.classList.add('hidden');
   gameoverOverlay.classList.add('hidden');
@@ -537,26 +693,18 @@ hyperTimer = 0; hyperCombo = 0; powerupSpawnTimer = 480;
   updateAndDrawParticles(false);
   player.reset();
   player.draw();
+  stopBgMusic();
 }
 
 function startGame() {
-  powerups = []; burstParticles = []; floatingTexts = [];
-hyperTimer = 0; hyperCombo = 0; powerupSpawnTimer = 480;
-
   cancelAnimationFrame(animationId);
   resetInputs();
+  resetGameState();
+
   isRunning = true;
   isPaused = false;
-  score = 0;
-  stage = 1;
-  campTime = 0;
-  currentSpeed = baseSpeed;
-  enemies = [];
   spawnTimer = 30;
   animTime = 0;
-
-  scoreEl.textContent = '0';
-  stageEl.textContent = '1';
   player.reset();
 
   startOverlay.classList.add('hidden');
@@ -567,11 +715,13 @@ hyperTimer = 0; hyperCombo = 0; powerupSpawnTimer = 480;
 
   lastTimestamp = performance.now();
   animationId = requestAnimationFrame(gameLoop);
+  startBgMusic();
 }
 
 function endGame() {
   isRunning = false;
   isPaused = false;
+  hyperTimer = 0;
   resetInputs();
   cancelAnimationFrame(animationId);
   pauseBtn.classList.add('hidden');
@@ -586,6 +736,8 @@ function endGame() {
   finalScoreEl.textContent = finalIntScore;
   finalBestEl.textContent = bestScore;
   gameoverOverlay.classList.remove('hidden');
+  sfx.gameOver();
+  stopBgMusic();
 }
 
 function gameLoop(timestamp) {
@@ -607,7 +759,7 @@ function gameLoop(timestamp) {
 
   if (updateAndDrawEnemies(dt)) return;
 
-  updateAndDrawPowerupsAndEffects(dt); // <-- ВОТ ЭТА СТРОЧКА ОБЯЗАТЕЛЬНО ДОЛЖНА БЫТЬ ЗДЕСЬ!
+  updateAndDrawPowerupsAndEffects(dt);
 
   score += currentSpeed * 0.45 * dt;
   scoreEl.textContent = Math.floor(score);
@@ -634,8 +786,16 @@ bindButton(resumeBtn, togglePause);
 bindButton(pauseMenuBtn, goToMenu);
 bindButton(gameoverMenuBtn, goToMenu);
 bindButton(pauseRestartBtn, startGame);
+bindButton(soundBtn, () => {
+  isMuted = !isMuted;
+  localStorage.setItem('toMotherMuted', isMuted);
+  updateSoundBtn();
+  if (!isMuted) playTone(520, 'sine', 0.1, 680, 0.1);
+});
+
 bindButton(langBtn, () => {
   applyLanguage(currentLang === 'en' ? 'ru' : 'en');
 });
 
 applyLanguage(currentLang);
+
