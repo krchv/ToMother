@@ -638,16 +638,38 @@ let spawnTimer = 0;
 
 function spawnEnemy() {
   const radius = 20 + Math.random() * 15;
-  // Выбор типа препятствия в зависимости от уровня:
-  // 'red' — обычный эритроцит
-  // 'hunter' — белый лейкоцит-охотник (со 2-го уровня, слегка тянется к игроку)
-  // 'zigzag' — пульсирующая волновая клетка (с 3-го уровня, идёт широкой змейкой)
-  let type = 'red';
   const roll = Math.random();
-  if (stage >= 3 && roll < 0.24) {
-    type = 'zigzag';
-  } else if (stage >= 2 && roll < 0.48) {
-    type = 'hunter';
+
+  // Уровень 4+: сцепка из 3 тромбоцитов с узким коридором для двойного +50 Risk!
+  if (stage >= 4 && roll < 0.22) {
+    const pRadius = 17;
+    const spacing = 54;
+    const gapIndex = Math.floor(Math.random() * 4);
+    const span = isVertical ? canvas.width : canvas.height;
+    const startPos = Math.max(40, Math.min(span - 40 - spacing * 3, (span - spacing * 3) / 2 + (Math.random() - 0.5) * 140));
+
+    for (let k = 0; k < 4; k++) {
+      if (k === gapIndex) continue;
+      const pos = startPos + k * spacing;
+      enemies.push({
+        x: isVertical ? pos : canvas.width + pRadius + 15,
+        y: isVertical ? -pRadius - 15 : pos,
+        radius: pRadius,
+        type: 'platelet',
+        grazed: false,
+        wobbleOffset: k * 0.5,
+        rotation: Math.random() * Math.PI,
+        rotSpeed: (Math.random() - 0.5) * 0.04
+      });
+    }
+    return;
+  }
+
+  let type = 'red';
+  if (stage >= 5 && roll < 0.44) {
+    type = 'zigzag'; // Уровень 5+: пульсирующие волновые клетки
+  } else if (stage >= 3 && roll < 0.66) {
+    type = 'hunter'; // Уровень 3+: лейкоциты-охотники
   }
 
   if (isVertical) {
@@ -692,27 +714,25 @@ function updateAndDrawEnemies(dt) {
 
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
-    const waveAmp = e.type === 'zigzag' ? 2.4 : 0.6;
+    const speedMult = e.type === 'platelet' ? 0.85 : 1;
+    const waveAmp = e.type === 'zigzag' ? 2.4 : e.type === 'platelet' ? 0.2 : 0.6;
     const waveFreq = e.type === 'zigzag' ? 0.085 : 0.04;
 
     if (isVertical) {
-      e.y += currentSpeed * dt;
+      e.y += currentSpeed * speedMult * dt;
       e.x += Math.sin(animTime * waveFreq + e.wobbleOffset) * waveAmp * dt;
-      // Лейкоцит-охотник плавно подтягивается по горизонтали, пока не долетел до игрока
       if (e.type === 'hunter' && e.y < player.y - 60) {
         e.x += Math.sign(player.x - e.x) * 1.15 * dt;
       }
     } else {
-      e.x -= currentSpeed * dt;
+      e.x -= currentSpeed * speedMult * dt;
       e.y += Math.sin(animTime * waveFreq + e.wobbleOffset) * waveAmp * dt;
-      // Лейкоцит-охотник плавно подтягивается по вертикали, пока не долетел до игрока
       if (e.type === 'hunter' && e.x > player.x + 60) {
         e.y += Math.sign(player.y - e.y) * 1.15 * dt;
       }
     }
     e.rotation += e.rotSpeed * dt;
 
-    // Отрисовка в зависимости от типа клетки
     ctx.save();
     ctx.translate(e.x, e.y);
     ctx.rotate(e.rotation);
@@ -721,11 +741,9 @@ function updateAndDrawEnemies(dt) {
       ? e.radius * (1 + Math.sin(animTime * 0.14 + e.wobbleOffset) * 0.12)
       : e.radius;
 
-    ctx.beginPath();
-    ctx.arc(0, 0, drawRadius, 0, Math.PI * 2);
-
     if (e.type === 'hunter') {
-      // Светлый лейкоцит-охотник
+      ctx.beginPath();
+      ctx.arc(0, 0, drawRadius, 0, Math.PI * 2);
       ctx.fillStyle = '#f3e6f5';
       ctx.fill();
       ctx.lineWidth = 3;
@@ -737,7 +755,8 @@ function updateAndDrawEnemies(dt) {
       ctx.fillStyle = '#b682c2';
       ctx.fill();
     } else if (e.type === 'zigzag') {
-      // Пульсирующая ярко-коралловая клетка
+      ctx.beginPath();
+      ctx.arc(0, 0, drawRadius, 0, Math.PI * 2);
       ctx.fillStyle = '#e85d75';
       ctx.fill();
       ctx.lineWidth = 3;
@@ -748,8 +767,28 @@ function updateAndDrawEnemies(dt) {
       ctx.arc(0, 0, drawRadius * 0.42, 0, Math.PI * 2);
       ctx.fillStyle = '#a4133c';
       ctx.fill();
+    } else if (e.type === 'platelet') {
+      ctx.beginPath();
+      for (let s = 0; s < 6; s++) {
+        const ang = (Math.PI * 2 * s) / 6;
+        const r = s % 2 === 0 ? drawRadius * 1.12 : drawRadius * 0.78;
+        if (s === 0) ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        else ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#f6bd60';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#fff3d6';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, drawRadius * 0.35, 0, Math.PI * 2);
+      ctx.fillStyle = '#e09f3e';
+      ctx.fill();
     } else {
-      // Классический эритроцит
+      ctx.beginPath();
+      ctx.arc(0, 0, drawRadius, 0, Math.PI * 2);
       ctx.fillStyle = '#d96b76';
       ctx.fill();
       ctx.lineWidth = 3;
@@ -766,7 +805,6 @@ function updateAndDrawEnemies(dt) {
     const hitRadius = isVertical ? player.radiusY - 5 : player.radiusY - 6;
     const distance = Math.hypot(player.x - e.x, player.y - e.y);
 
-    // 1. Проверка столкновения
     if (distance < drawRadius + hitRadius) {
       if (hyperTimer > 0) {
         const pts = 50 + hyperCombo * 25;
@@ -781,7 +819,6 @@ function updateAndDrawEnemies(dt) {
       return true;
     }
 
-    // 2. Проверка пролёта впритирку (+50 Risk!)
     const riskZone = drawRadius + hitRadius + 24;
     if (!e.grazed && hyperTimer <= 0 && distance < riskZone) {
       e.grazed = true;

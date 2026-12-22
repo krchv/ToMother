@@ -12,11 +12,12 @@ An atmospheric, minimalist browser arcade runner built with vanilla HTML5 Canvas
   - **Desktop Mode:** Classic horizontal side-scrolling runner (`W / S` or `↑ / ↓`).
   - **Mobile Vertical Mode:** Automatically switches to a bottom-up portrait runner on smartphones with smooth relative touch-drag controls (`← / →`).
 - **Risk & Reward (`+50 Risk!`):** Graze past incoming cells in a close call without colliding to earn instant `+50` risk bonus points and spark effects.
-- **Diverse Cellular Threats:**
-  - **Red Blood Cells (Erythrocytes):** Classic stream hazards moving straight through the flow.
-  - **White Blood Cells (Leukocyte Hunters):** Light-purple immune cells appearing from Level 2 that smoothly track your position.
-  - **Pulsing Wave Cells:** Coral cells appearing from Level 3 that pulse in size and weave in wide zigzags.
-- **Hyperactivation & Fructose Drops:** Collect golden fructose drops to activate a 6.5-second golden aura, smash through any enemy cell, and build escalating combo multipliers (`+50`, `+75`, `+100`...).
+- **Progressive Cellular Threats:**
+  - **Level 1+ — Red Blood Cells (Erythrocytes):** Classic stream hazards moving straight through the flow (spawning in pairs from Level 2).
+  - **Level 3+ — White Blood Cells (Leukocyte Hunters):** Light-purple immune cells that smoothly track your position.
+  - **Level 4+ — Platelet Walls:** Star-shaped golden-peach platelet clusters forming a barrier with a narrow gap — thread the needle for double `+50 Risk!` bonuses.
+  - **Level 5+ — Pulsing Wave Cells:** Coral cells that pulse in size and weave in wide zigzags.
+- **Hyperactivation & Fructose Drops:** Collect golden fructose drops to activate a 6.5-second golden aura, smash through any obstacle, and build escalating combo multipliers (`+50`, `+75`, `+100`...).
 - **Procedural Web Audio Soundtrack:** Built-in zero-dependency sound synthesizer generating dynamic chord progressions, ambient melodies, risk chimes, combo SFX, and level-up fanfares.
 - **Bilingual UI (EN / RU):** Instant switching between English and Russian with local high-score persistence.
 
