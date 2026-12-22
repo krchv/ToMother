@@ -207,7 +207,10 @@ const sfx = {
   // 5. Появлении фруктозы
   bonusSpawn() {
   playTone(680, 'sine', 0.14, 960, 0.08);
-}
+},
+ nearMiss() {
+    playTone(760, 'sine', 0.08, 1080, 0.11);
+  }
 };
 
 // Двухслойный генеративный саундтрек (тёплый бас + живая мелодия с паузами)
@@ -292,6 +295,7 @@ const translations = {
     bestScoreLabel: 'Best Score:',
     tryAgainBtn: 'Try Again',
     hyperBanner: 'Hyperactivation! Smash Cells!',
+    nearMissText: '+50 Risk!',
     levelUp: (lvl) => `Level ${lvl}! Speed Up`
   },
   ru: {
@@ -312,6 +316,7 @@ const translations = {
     bestScoreLabel: 'Лучший рекорд:',
     tryAgainBtn: 'Попробовать снова',
     hyperBanner: 'Гиперактивация! Тарань клетки!',
+    nearMissText: '+50 Риск!',
     levelUp: (lvl) => `Уровень ${lvl}! Скорость выше`
   }
 };
@@ -519,13 +524,26 @@ let floatingTexts = [];
 let powerups = [];
 let powerupSpawnTimer = 480;
 
-function createCellBurst(x, y, pts) {
-  for (let i = 0; i < 12; i++) {
-    const angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.4;
-    const speed = 2 + Math.random() * 4;
-    burstParticles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: 3 + Math.random() * 4, alpha: 1, color: i % 2 === 0 ? '#d96b76' : '#ffd55a' });
+function createCellBurst(x, y, label, isRisk = false) {
+  const count = isRisk ? 7 : 12;
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const speed = isRisk ? 1.4 + Math.random() * 2.2 : 2 + Math.random() * 4;
+    const color = isRisk
+      ? (i % 2 === 0 ? '#ffffff' : '#ffb8c6')
+      : (i % 2 === 0 ? '#d96b76' : '#ffd55a');
+    burstParticles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      r: isRisk ? 2 + Math.random() * 2.5 : 3 + Math.random() * 4,
+      alpha: 1,
+      color
+    });
   }
-  floatingTexts.push({ x, y: y - 10, text: `+${pts}`, alpha: 1 });
+  const text = typeof label === 'number' ? `+${label}` : label;
+  floatingTexts.push({ x, y: y - 10, text, alpha: 1, isRisk });
 }
 
 function updateAndDrawPowerupsAndEffects(dt) {
@@ -619,25 +637,41 @@ let enemies = [];
 let spawnTimer = 0;
 
 function spawnEnemy() {
-  const radius = 20 + Math.random() * 16;
+  const radius = 20 + Math.random() * 15;
+  // Выбор типа препятствия в зависимости от уровня:
+  // 'red' — обычный эритроцит
+  // 'hunter' — белый лейкоцит-охотник (со 2-го уровня, слегка тянется к игроку)
+  // 'zigzag' — пульсирующая волновая клетка (с 3-го уровня, идёт широкой змейкой)
+  let type = 'red';
+  const roll = Math.random();
+  if (stage >= 3 && roll < 0.24) {
+    type = 'zigzag';
+  } else if (stage >= 2 && roll < 0.48) {
+    type = 'hunter';
+  }
+
   if (isVertical) {
-    const x = campTime > 75 ? player.x : 22 + Math.random() * (canvas.width - 44);
+    const x = campTime > 75 ? player.x : 26 + Math.random() * (canvas.width - 52);
     if (campTime > 75) campTime = 0;
     enemies.push({
       x,
       y: -radius - 10,
       radius,
+      type,
+      grazed: false,
       wobbleOffset: Math.random() * Math.PI * 2,
       rotation: Math.random() * Math.PI,
       rotSpeed: (Math.random() - 0.5) * 0.03
     });
   } else {
-    const y = campTime > 75 ? player.y : 16 + Math.random() * (canvas.height - 32);
+    const y = campTime > 75 ? player.y : 26 + Math.random() * (canvas.height - 52);
     if (campTime > 75) campTime = 0;
     enemies.push({
       x: canvas.width + radius + 10,
       y,
       radius,
+      type,
+      grazed: false,
       wobbleOffset: Math.random() * Math.PI * 2,
       rotation: Math.random() * Math.PI,
       rotSpeed: (Math.random() - 0.5) * 0.03
@@ -656,63 +690,109 @@ function updateAndDrawEnemies(dt) {
     spawnTimer = minInterval + Math.random() * 12;
   }
 
-    for (let i = enemies.length - 1; i >= 0; i--) {
+  for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
+    const waveAmp = e.type === 'zigzag' ? 2.4 : 0.6;
+    const waveFreq = e.type === 'zigzag' ? 0.085 : 0.04;
+
     if (isVertical) {
       e.y += currentSpeed * dt;
-      e.x += Math.sin(animTime * 0.04 + e.wobbleOffset) * 0.6 * dt;
+      e.x += Math.sin(animTime * waveFreq + e.wobbleOffset) * waveAmp * dt;
+      // Лейкоцит-охотник плавно подтягивается по горизонтали, пока не долетел до игрока
+      if (e.type === 'hunter' && e.y < player.y - 60) {
+        e.x += Math.sign(player.x - e.x) * 1.15 * dt;
+      }
     } else {
       e.x -= currentSpeed * dt;
-      e.y += Math.sin(animTime * 0.04 + e.wobbleOffset) * 0.6 * dt;
+      e.y += Math.sin(animTime * waveFreq + e.wobbleOffset) * waveAmp * dt;
+      // Лейкоцит-охотник плавно подтягивается по вертикали, пока не долетел до игрока
+      if (e.type === 'hunter' && e.x > player.x + 60) {
+        e.y += Math.sign(player.y - e.y) * 1.15 * dt;
+      }
     }
     e.rotation += e.rotSpeed * dt;
 
+    // Отрисовка в зависимости от типа клетки
     ctx.save();
     ctx.translate(e.x, e.y);
     ctx.rotate(e.rotation);
 
-    ctx.beginPath();
-    ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
-    ctx.fillStyle = '#d96b76';
-    ctx.fill();
-
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#c45864';
-    ctx.stroke();
+    const drawRadius = e.type === 'zigzag'
+      ? e.radius * (1 + Math.sin(animTime * 0.14 + e.wobbleOffset) * 0.12)
+      : e.radius;
 
     ctx.beginPath();
-    ctx.arc(0, 0, e.radius * 0.52, 0, Math.PI * 2);
-    ctx.fillStyle = '#bd535f';
-    ctx.fill();
+    ctx.arc(0, 0, drawRadius, 0, Math.PI * 2);
+
+    if (e.type === 'hunter') {
+      // Светлый лейкоцит-охотник
+      ctx.fillStyle = '#f3e6f5';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#c89fd1';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, drawRadius * 0.48, 0, Math.PI * 2);
+      ctx.fillStyle = '#b682c2';
+      ctx.fill();
+    } else if (e.type === 'zigzag') {
+      // Пульсирующая ярко-коралловая клетка
+      ctx.fillStyle = '#e85d75';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffb3c1';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, drawRadius * 0.42, 0, Math.PI * 2);
+      ctx.fillStyle = '#a4133c';
+      ctx.fill();
+    } else {
+      // Классический эритроцит
+      ctx.fillStyle = '#d96b76';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#c45864';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, drawRadius * 0.52, 0, Math.PI * 2);
+      ctx.fillStyle = '#bd535f';
+      ctx.fill();
+    }
     ctx.restore();
 
-    const hitRadius = isVertical ? player.radiusY - 2 : player.radiusY - 3;
+    const hitRadius = isVertical ? player.radiusY - 5 : player.radiusY - 6;
     const distance = Math.hypot(player.x - e.x, player.y - e.y);
-    if (distance < e.radius + hitRadius) {
+
+    // 1. Проверка столкновения
+    if (distance < drawRadius + hitRadius) {
       if (hyperTimer > 0) {
         const pts = 50 + hyperCombo * 25;
         hyperCombo++;
         score += pts;
         sfx.smash(hyperCombo);
-        createCellBurst(e.x, e.y, pts);
+        createCellBurst(e.x, e.y, pts, false);
         enemies.splice(i, 1);
         continue;
       }
-      console.log('Убил враг:', {
-        playerX: Math.round(player.x),
-        playerY: Math.round(player.y),
-        enemyX: Math.round(e.x),
-        enemyY: Math.round(e.y),
-        enemyR: Math.round(e.radius),
-        isVertical
-      });
       endGame();
       return true;
     }
 
+    // 2. Проверка пролёта впритирку (+50 Risk!)
+    const riskZone = drawRadius + hitRadius + 24;
+    if (!e.grazed && hyperTimer <= 0 && distance < riskZone) {
+      e.grazed = true;
+      score += 50;
+      sfx.nearMiss();
+      createCellBurst(player.x, player.y, translations[currentLang].nearMissText, true);
+    }
+
     const isOffscreen = isVertical
-      ? e.y - e.radius > canvas.height + 20
-      : e.x + e.radius < -20;
+      ? e.y - drawRadius > canvas.height + 20
+      : e.x + drawRadius < -20;
     if (isOffscreen) enemies.splice(i, 1);
   }
 
