@@ -24,10 +24,10 @@ An atmospheric, minimalist browser arcade runner built with vanilla HTML5 Canvas
 
 ## 🕹️ Controls
 
-| Platform    | Movement                | Pause                 |
-| :---------- | :---------------------- | :-------------------- |
-| **Desktop** | `W / S` or `↑ / ↓`      | `Esc` or `P`          |
-| **Mobile**  | Touch & Drag left/right | On-screen `❚❚` button |
+| Platform | Movement | Pause |
+| :--- | :--- | :--- |
+| **Desktop** | `W / S` or `↑ / ↓` | `Esc` or `P` |
+| **Mobile** | Touch & Drag left/right | On-screen `❚❚` button |
 
 ---
 
