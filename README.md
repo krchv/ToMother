@@ -1,29 +1,44 @@
-# 🧬 ToMother
+# ToMother 🧬
 
-A minimalist 2D endless runner with a soft pastel aesthetic, built from scratch using **HTML5 Canvas**, **CSS3**, and **Vanilla JavaScript** with zero external game engines.
+An atmospheric, minimalist browser arcade runner built with vanilla HTML5 Canvas, CSS3, and JavaScript. Guide your character through a dynamic pastel cellular stream, dodge red blood cells, and collect golden fructose drops to unleash Hyperactivation mode.
 
-👉 **[Play Online in Browser](https://krchv.github.io/ToMother/)**
+🎮 **[Play Live on GitHub Pages](https://github.io)**
 
 ---
 
-## 🎮 Gameplay Features
-Navigate through a dense stream of red blood cells, survive as long as possible, and push your high score across escalating difficulty levels.
+## ✨ Key Features
 
-* **Smooth Fluid Physics:** Inertia-based vertical movement paired with a procedural sinusoidal tail animation.
-* **Escalating Levels:** Speed and obstacle density scale progressively at **5,000**, **10,000**, **20,000**, **35,000** points, and beyond.
-* **Fair & Consistent Balance:** Anti-camping mechanics prevent edge-hugging, while `deltaTime` normalization ensures identical speed across 60Hz and high-refresh-rate monitors.
-* **Persistent High Scores:** Best runs are automatically saved locally via `localStorage`.
+- **Cross-Platform Adaptive Gameplay:**
+  - **Desktop Mode:** Classic horizontal side-scrolling runner (`W / S` or `↑ / ↓`).
+  - **Mobile Vertical Mode:** Automatically switches to a bottom-up portrait runner on smartphones with smooth relative touch-drag controls (`← / →`).
+- **Hyperactivation & Fructose Drops:** Collect golden fructose drops to activate a 6.5-second golden aura, smash through red blood cells, and build escalating combo multipliers (`+50`, `+75`, `+100`...).
+- **Procedural Web Audio Soundtrack:** Built-in zero-dependency sound synthesizer generating dynamic chord progressions, ambient melodies, combo SFX, and level-up chimes.
+- **Progressive Difficulty & Anti-Camping:** Speed and cell spawn density scale smoothly across levels, while smart anti-camping logic keeps players on the move.
+- **Bilingual UI (EN / RU):** Instant switching between English and Russian with local high-score persistence.
 
 ---
 
 ## 🕹️ Controls
-* **Desktop:** `W` / `S` or `↑` / `↓` keys (or hold & drag with the left mouse button).
-* **Mobile / Touch:** Touch and drag anywhere on the canvas.
-* **Pause:** `Esc`, `P`, or the `❚❚` button in the top-right corner.
+
+| Platform    | Movement                | Pause                 |
+| :---------- | :---------------------- | :-------------------- |
+| **Desktop** | `W / S` or `↑ / ↓`      | `Esc` or `P`          |
+| **Mobile**  | Touch & Drag left/right | On-screen `❚❚` button |
 
 ---
 
 ## 🛠️ Tech Stack
-* **HTML5 Canvas** — 2D rendering, procedural shapes, and background particles.
-* **CSS3** — Pastel UI overlays, `backdrop-filter` blur effects, and responsive layout.
-* **Vanilla JavaScript (ES6+)** — `requestAnimationFrame` game loop with frame-rate independence.
+
+- **HTML5 Canvas** (`requestAnimationFrame` with frame-rate independent `deltaTime` physics)
+- **CSS3** (`ResizeObserver`, dynamic viewport units, pastel glassmorphism UI)
+- **Vanilla JavaScript (ES6+)** (IIFE closure encapsulation, Web Audio API synthesizer, `localStorage`)
+
+---
+
+## 📦 Local Setup
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com
+   ```
+2. Open `index.html` in any modern browser (or launch with VS Code **Live Server**).

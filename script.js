@@ -1,3 +1,4 @@
+(() => {
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 let isVertical = false;
@@ -15,16 +16,6 @@ function resizeCanvas() {
     canvas.height = targetHeight;
   }
 }
-
-window.addEventListener('resize', () => {
-  resizeCanvas();
-  if (!isRunning) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    updateAndDrawParticles(false);
-    player.reset();
-    player.draw();
-  }
-});
 
 const scoreEl = document.getElementById('score');
 const stageEl = document.getElementById('stage');
@@ -365,7 +356,7 @@ const player = {
     this.tailPoints = [];
     if (isVertical) {
       this.x = canvas.width / 2;
-      this.y = canvas.height - 110;
+      this.y = Math.max(200, canvas.height - 130);
       lastPlayerPos = this.x;
       for (let i = 0; i < this.tailLength; i++) {
         this.tailPoints.push({ x: this.x, y: this.y + i * 3.5 });
@@ -905,3 +896,18 @@ bindButton(langBtn, () => {
 
 applyLanguage(currentLang);
 
+const wrapper = document.getElementById('game-wrapper');
+new ResizeObserver(() => {
+  resizeCanvas();
+  if (isVertical && isRunning) {
+    player.y = Math.max(200, canvas.height - 130);
+  }
+  if (!isRunning) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    updateAndDrawParticles(false);
+    player.reset();
+    player.draw();
+  }
+}).observe(wrapper);
+
+})();

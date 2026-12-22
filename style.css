@@ -237,7 +237,7 @@ button:focus {
 @media (max-width: 680px) {
   #game-wrapper {
     width: 94vw;
-    height: 86dvh;
+    height: 78dvh;
     aspect-ratio: auto;
     border-radius: 20px;
     border-width: 3px;
