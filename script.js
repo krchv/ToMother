@@ -39,6 +39,10 @@ let stage = 1;
 let animTime = 0;
 let campTime = 0;
 let lastPlayerY = canvas.height / 2;
+const HYPER_DURATION = 390; // 6.5 секунд
+const HYPER_WARN_THRESHOLD = 120; // мигание в последние 2 секунды
+let hyperTimer = 0;
+let hyperCombo = 0;
 
 const keys = { up: false, down: false };
 
@@ -112,6 +116,7 @@ const translations = {
     yourScore: 'Your Score:',
     bestScoreLabel: 'Best Score:',
     tryAgainBtn: 'Try Again',
+    hyperBanner: 'Hyperactivation! Smash Cells!',
     levelUp: (lvl) => `Level ${lvl}! Speed Up`
   },
   ru: {
@@ -131,6 +136,7 @@ const translations = {
     yourScore: 'Твой результат:',
     bestScoreLabel: 'Лучший рекорд:',
     tryAgainBtn: 'Попробовать снова',
+    hyperBanner: 'Гиперактивация! Тарань клетки!',
     levelUp: (lvl) => `Уровень ${lvl}! Скорость выше`
   }
 };
@@ -219,8 +225,11 @@ const player = {
     }
   },
 
-  draw() {
+    draw() {
     ctx.save();
+    const isHyper = hyperTimer > 0;
+    const showAura = isHyper && (hyperTimer > HYPER_WARN_THRESHOLD || Math.floor(hyperTimer / 6) % 2 === 0);
+
     ctx.lineCap = 'round';
     for (let i = 1; i < this.tailLength; i++) {
       const p1 = this.tailPoints[i - 1];
@@ -229,25 +238,37 @@ const player = {
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
-      ctx.strokeStyle = `rgba(255, 253, 252, ${ratio * 0.9})`;
-      ctx.lineWidth = Math.max(1.2, ratio * 6.5);
+      ctx.strokeStyle = showAura ? `rgba(255, 223, 115, ${ratio * 0.95})` : `rgba(255, 253, 252, ${ratio * 0.9})`;
+      ctx.lineWidth = Math.max(1.2, ratio * (showAura ? 8 : 6.5));
       ctx.stroke();
     }
 
     ctx.translate(this.x, this.y);
     ctx.rotate(this.vy * 0.04);
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
-    ctx.shadowBlur = 14;
+
+    if (showAura) {
+      const pulse = 1 + Math.sin(animTime * 0.3) * 0.12;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, (this.radiusX + 10) * pulse, (this.radiusY + 10) * pulse, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 215, 90, 0.28)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255, 200, 60, 0.85)';
+      ctx.stroke();
+    }
+
+    ctx.shadowColor = showAura ? 'rgba(255, 210, 70, 0.95)' : 'rgba(255, 255, 255, 0.8)';
+    ctx.shadowBlur = showAura ? 20 : 14;
 
     ctx.beginPath();
     ctx.ellipse(0, 0, this.radiusX, this.radiusY, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#fffdfc';
+    ctx.fillStyle = showAura ? '#fff8d6' : '#fffdfc';
     ctx.fill();
 
     ctx.shadowBlur = 0;
     ctx.beginPath();
     ctx.ellipse(-3, -3, 7, 3.5, -0.2, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(248, 225, 232, 0.6)';
+    ctx.fillStyle = showAura ? 'rgba(255, 215, 100, 0.7)' : 'rgba(248, 225, 232, 0.6)';
     ctx.fill();
     ctx.restore();
   }
@@ -274,6 +295,92 @@ function updateAndDrawParticles(move = true, dt = 1) {
     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
     ctx.fill();
+  }
+}
+
+let burstParticles = [];
+let floatingTexts = [];
+let powerups = [];
+let powerupSpawnTimer = 480;
+
+function createCellBurst(x, y, pts) {
+  for (let i = 0; i < 12; i++) {
+    const angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.4;
+    const speed = 2 + Math.random() * 4;
+    burstParticles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: 3 + Math.random() * 4, alpha: 1, color: i % 2 === 0 ? '#d96b76' : '#ffd55a' });
+  }
+  floatingTexts.push({ x, y: y - 10, text: `+${pts}`, alpha: 1 });
+}
+
+function updateAndDrawPowerupsAndEffects(dt) {
+  powerupSpawnTimer -= dt;
+  if (powerupSpawnTimer <= 0) {
+    powerups.push({ x: canvas.width + 25, y: 40 + Math.random() * (canvas.height - 80), radius: 15, wobble: Math.random() * 6 });
+    powerupSpawnTimer = 840 + Math.random() * 360; // раз в 14–20 сек
+  }
+
+  for (let i = powerups.length - 1; i >= 0; i--) {
+    const p = powerups[i];
+    p.x -= currentSpeed * 0.92 * dt;
+    p.y += Math.sin(animTime * 0.06 + p.wobble) * 0.9 * dt;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.beginPath();
+    ctx.arc(0, 0, p.radius * 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 215, 95, 0.25)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffcf56';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#fff9db';
+    ctx.stroke();
+    ctx.restore();
+
+    if (Math.hypot(player.x - p.x, player.y - p.y) < p.radius + player.radiusX) {
+      hyperTimer = HYPER_DURATION;
+      hyperCombo = 0;
+      score += 50;
+      showStageBanner(translations[currentLang].hyperBanner);
+      createCellBurst(p.x, p.y, 50);
+      powerups.splice(i, 1);
+    } else if (p.x + p.radius < -25) {
+      powerups.splice(i, 1);
+    }
+  }
+
+  for (let i = burstParticles.length - 1; i >= 0; i--) {
+    const bp = burstParticles[i];
+    bp.x += bp.vx * dt;
+    bp.y += bp.vy * dt;
+    bp.alpha -= 0.035 * dt;
+    if (bp.alpha <= 0) { burstParticles.splice(i, 1); continue; }
+    ctx.save();
+    ctx.globalAlpha = bp.alpha;
+    ctx.beginPath();
+    ctx.arc(bp.x, bp.y, bp.r, 0, Math.PI * 2);
+    ctx.fillStyle = bp.color;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 1.2 * dt;
+    ft.alpha -= 0.022 * dt;
+    if (ft.alpha <= 0) { floatingTexts.splice(i, 1); continue; }
+    ctx.save();
+    ctx.globalAlpha = ft.alpha;
+    ctx.font = '800 20px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#c97a16';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.strokeText(ft.text, ft.x, ft.y);
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
   }
 }
 
@@ -337,8 +444,16 @@ function updateAndDrawEnemies(dt) {
     ctx.fill();
     ctx.restore();
 
-    const distance = Math.hypot(player.x - e.x, player.y - e.y);
+        const distance = Math.hypot(player.x - e.x, player.y - e.y);
     if (distance < e.radius + player.radiusY - 3) {
+      if (hyperTimer > 0) {
+        const pts = 50 + hyperCombo * 25;
+        hyperCombo++;
+        score += pts;
+        createCellBurst(e.x, e.y, pts);
+        enemies.splice(i, 1);
+        continue;
+      }
       endGame();
       return true;
     }
@@ -396,6 +511,9 @@ function togglePause() {
 }
 
 function goToMenu() {
+  powerups = []; burstParticles = []; floatingTexts = [];
+hyperTimer = 0; hyperCombo = 0; powerupSpawnTimer = 480;
+
   isRunning = false;
   isPaused = false;
   resetInputs();
@@ -422,6 +540,9 @@ function goToMenu() {
 }
 
 function startGame() {
+  powerups = []; burstParticles = []; floatingTexts = [];
+hyperTimer = 0; hyperCombo = 0; powerupSpawnTimer = 480;
+
   cancelAnimationFrame(animationId);
   resetInputs();
   isRunning = true;
@@ -470,10 +591,13 @@ function endGame() {
 function gameLoop(timestamp) {
   if (!isRunning || isPaused) return;
 
-  // Нормализуем время под эталонные 60 FPS и ограничиваем скачок при сворачивании вкладки
   const dt = Math.min((timestamp - lastTimestamp) / (1000 / 60), 3);
   lastTimestamp = timestamp;
   animTime += dt;
+
+  if (hyperTimer > 0) {
+    hyperTimer = Math.max(0, hyperTimer - dt);
+  }
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -482,6 +606,8 @@ function gameLoop(timestamp) {
   player.draw();
 
   if (updateAndDrawEnemies(dt)) return;
+
+  updateAndDrawPowerupsAndEffects(dt); // <-- ВОТ ЭТА СТРОЧКА ОБЯЗАТЕЛЬНО ДОЛЖНА БЫТЬ ЗДЕСЬ!
 
   score += currentSpeed * 0.45 * dt;
   scoreEl.textContent = Math.floor(score);
