@@ -1,5 +1,30 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
+let isVertical = false;
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+
+  isVertical = window.innerWidth <= 680 && window.innerHeight > window.innerWidth;
+  const targetWidth = isVertical ? 540 : 900;
+  const targetHeight = Math.round(targetWidth * (rect.height / rect.width));
+
+  if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+  }
+}
+
+window.addEventListener('resize', () => {
+  resizeCanvas();
+  if (!isRunning) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    updateAndDrawParticles(false);
+    player.reset();
+    player.draw();
+  }
+});
 
 const scoreEl = document.getElementById('score');
 const stageEl = document.getElementById('stage');
@@ -44,57 +69,69 @@ const HYPER_WARN_THRESHOLD = 120; // мигание в последние 2 се
 let hyperTimer = 0;
 let hyperCombo = 0;
 
-const keys = { up: false, down: false };
+const keys = { up: false, down: false, left: false, right: false };
 
 function resetInputs() {
   keys.up = false;
   keys.down = false;
-  pointerY = null;
+  keys.left = false;
+  keys.right = false;
+  pointerPos = null;
+  pointerStartPlayerPos = null;
 }
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
   if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
   if ((e.code === 'Escape' || e.code === 'KeyP') && isRunning) togglePause();
 });
 
 window.addEventListener('keyup', (e) => {
   if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
   if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
 });
 
 window.addEventListener('blur', resetInputs);
 
-let pointerY = null;
-function movePlayerToPointer(clientY) {
+let pointerPos = null;
+let pointerStartPlayerPos = null;
+
+function movePlayerToPointer(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
-  const scaleY = canvas.height / rect.height;
-  const margin = 24;
-  const rawY = (clientY - rect.top) * scaleY;
-  player.y = Math.max(margin, Math.min(canvas.height - margin, rawY));
-  player.vy = 0;
+  const margin = 28;
+  if (isVertical) {
+    const scaleX = canvas.width / rect.width;
+    const deltaX = (clientX - pointerPos) * scaleX;
+    player.x = Math.max(margin, Math.min(canvas.width - margin, pointerStartPlayerPos + deltaX));
+    player.vx = 0;
+  } else {
+    const scaleY = canvas.height / rect.height;
+    const deltaY = (clientY - pointerPos) * scaleY;
+    player.y = Math.max(margin, Math.min(canvas.height - margin, pointerStartPlayerPos + deltaY));
+    player.vy = 0;
+  }
 }
 
 canvas.addEventListener('pointerdown', (e) => {
   if (isRunning && !isPaused) {
-    pointerY = e.clientY;
-    movePlayerToPointer(e.clientY);
+    pointerPos = isVertical ? e.clientX : e.clientY;
+    pointerStartPlayerPos = isVertical ? player.x : player.y;
   }
 });
 
 canvas.addEventListener('pointermove', (e) => {
-  if (pointerY !== null && isRunning && !isPaused) {
-    movePlayerToPointer(e.clientY);
+  if (pointerPos !== null && isRunning && !isPaused) {
+    movePlayerToPointer(e.clientX, e.clientY);
   }
 });
 
-window.addEventListener('pointerup', () => {
-  pointerY = null;
-});
+window.addEventListener('pointerup', () => { pointerPos = null; pointerStartPlayerPos = null; });
+window.addEventListener('pointercancel', () => { pointerPos = null; pointerStartPlayerPos = null; });
 
-window.addEventListener('pointercancel', () => {
-  pointerY = null;
-});
 
 const langBtn = document.getElementById('lang-btn');
 const soundBtn = document.getElementById('sound-btn');
@@ -309,70 +346,98 @@ function applyLanguage(lang) {
   });
 }
 
+let lastPlayerPos = 0;
+
 const player = {
   x: 150,
   y: canvas.height / 2,
   radiusX: 18,
   radiusY: 12,
+  vx: 0,
   vy: 0,
   maxSpeed: 6.5,
   tailPoints: [],
   tailLength: 26,
 
   reset() {
-    this.y = canvas.height / 2;
+    this.vx = 0;
     this.vy = 0;
-    lastPlayerY = this.y;
     this.tailPoints = [];
-    for (let i = 0; i < this.tailLength; i++) {
-      this.tailPoints.push({ x: this.x - i * 3.5, y: this.y });
+    if (isVertical) {
+      this.x = canvas.width / 2;
+      this.y = canvas.height - 110;
+      lastPlayerPos = this.x;
+      for (let i = 0; i < this.tailLength; i++) {
+        this.tailPoints.push({ x: this.x, y: this.y + i * 3.5 });
+      }
+    } else {
+      this.x = 150;
+      this.y = canvas.height / 2;
+      lastPlayerPos = this.y;
+      for (let i = 0; i < this.tailLength; i++) {
+        this.tailPoints.push({ x: this.x - i * 3.5, y: this.y });
+      }
     }
   },
 
   update(dt) {
-    if (keys.up) this.vy -= 0.7 * dt;
-    if (keys.down) this.vy += 0.7 * dt;
-
-    this.vy *= Math.pow(0.88, dt);
-    if (this.vy > this.maxSpeed) this.vy = this.maxSpeed;
-    if (this.vy < -this.maxSpeed) this.vy = -this.maxSpeed;
-
-    this.y += this.vy * dt;
-
-    const margin = 24;
-    if (this.y < margin) {
-      this.y = margin;
-      this.vy = 0;
-    }
-    if (this.y > canvas.height - margin) {
-      this.y = canvas.height - margin;
-      this.vy = 0;
-    }
-
-    // Анти-кемпинг: срабатывает как у краёв, так и при неподвижном удержании пальца/мыши
-    const nearEdge = this.y <= margin + 15 || this.y >= canvas.height - margin - 15;
-    const barelyMoved = Math.abs(this.y - lastPlayerY) < 1.2 * dt;
-
-    if (nearEdge || barelyMoved) {
-      campTime += dt;
-    } else {
-      campTime = Math.max(0, campTime - 2 * dt);
-    }
-    lastPlayerY = this.y;
-
-    this.tailPoints[0] = { x: this.x - 14, y: this.y };
+    const margin = 28;
     const followFactor = 1 - Math.pow(1 - 0.35, dt);
 
-    for (let i = 1; i < this.tailLength; i++) {
-      const prev = this.tailPoints[i - 1];
-      const curr = this.tailPoints[i];
-      const wave = Math.sin(animTime * 0.22 - i * 0.45) * (i * 0.22);
-      curr.x = prev.x - 3.6;
-      curr.y += (prev.y + wave - curr.y) * followFactor;
+    if (isVertical) {
+      if (keys.left) this.vx -= 0.75 * dt;
+      if (keys.right) this.vx += 0.75 * dt;
+
+      this.vx *= Math.pow(0.88, dt);
+      if (this.vx > this.maxSpeed) this.vx = this.maxSpeed;
+      if (this.vx < -this.maxSpeed) this.vx = -this.maxSpeed;
+
+      this.x += this.vx * dt;
+      if (this.x < margin) { this.x = margin; this.vx = 0; }
+      if (this.x > canvas.width - margin) { this.x = canvas.width - margin; this.vx = 0; }
+
+      const nearEdge = this.x <= margin + 15 || this.x >= canvas.width - margin - 15;
+      const barelyMoved = Math.abs(this.x - lastPlayerPos) < 1.2 * dt;
+      campTime = (nearEdge || barelyMoved) ? campTime + dt : Math.max(0, campTime - 2 * dt);
+      lastPlayerPos = this.x;
+
+      this.tailPoints[0] = { x: this.x, y: this.y + 14 };
+      for (let i = 1; i < this.tailLength; i++) {
+        const prev = this.tailPoints[i - 1];
+        const curr = this.tailPoints[i];
+        const wave = Math.sin(animTime * 0.22 - i * 0.45) * (i * 0.22);
+        curr.y = prev.y + 3.6;
+        curr.x += (prev.x + wave - curr.x) * followFactor;
+      }
+    } else {
+      if (keys.up) this.vy -= 0.7 * dt;
+      if (keys.down) this.vy += 0.7 * dt;
+
+      this.vy *= Math.pow(0.88, dt);
+      if (this.vy > this.maxSpeed) this.vy = this.maxSpeed;
+      if (this.vy < -this.maxSpeed) this.vy = -this.maxSpeed;
+
+      this.y += this.vy * dt;
+      if (this.y < margin) { this.y = margin; this.vy = 0; }
+      if (this.y > canvas.height - margin) { this.y = canvas.height - margin; this.vy = 0; }
+
+      const nearEdge = this.y <= margin + 15 || this.y >= canvas.height - margin - 15;
+      const barelyMoved = Math.abs(this.y - lastPlayerPos) < 1.2 * dt;
+      campTime = (nearEdge || barelyMoved) ? campTime + dt : Math.max(0, campTime - 2 * dt);
+      lastPlayerPos = this.y;
+
+      this.tailPoints[0] = { x: this.x - 14, y: this.y };
+      for (let i = 1; i < this.tailLength; i++) {
+        const prev = this.tailPoints[i - 1];
+        const curr = this.tailPoints[i];
+        const wave = Math.sin(animTime * 0.22 - i * 0.45) * (i * 0.22);
+        curr.x = prev.x - 3.6;
+        curr.y += (prev.y + wave - curr.y) * followFactor;
+      }
     }
   },
 
-    draw() {
+  draw() {
     ctx.save();
     const isHyper = hyperTimer > 0;
     const showAura = isHyper && (hyperTimer > HYPER_WARN_THRESHOLD || Math.floor(hyperTimer / 6) % 2 === 0);
@@ -391,7 +456,12 @@ const player = {
     }
 
     ctx.translate(this.x, this.y);
-    ctx.rotate(this.vy * 0.04);
+    if (isVertical) {
+      ctx.rotate(-Math.PI / 2 + this.vx * 0.04);
+    } else {
+      ctx.rotate(this.vy * 0.04);
+    }
+
 
     if (showAura) {
       const pulse = 1 + Math.sin(animTime * 0.3) * 0.12;
@@ -432,10 +502,18 @@ const particles = Array.from({ length: 24 }, () => ({
 function updateAndDrawParticles(move = true, dt = 1) {
   for (const p of particles) {
     if (move) {
-      p.x -= currentSpeed * p.speedFactor * dt;
-      if (p.x + p.r < 0) {
-        p.x = canvas.width + p.r;
-        p.y = Math.random() * canvas.height;
+      if (isVertical) {
+        p.y += currentSpeed * p.speedFactor * dt;
+        if (p.y - p.r > canvas.height) {
+          p.y = -p.r;
+          p.x = Math.random() * canvas.width;
+        }
+      } else {
+        p.x -= currentSpeed * p.speedFactor * dt;
+        if (p.x + p.r < 0) {
+          p.x = canvas.width + p.r;
+          p.y = Math.random() * canvas.height;
+        }
       }
     }
     ctx.beginPath();
@@ -460,16 +538,27 @@ function createCellBurst(x, y, pts) {
 }
 
 function updateAndDrawPowerupsAndEffects(dt) {
-  powerupSpawnTimer -= dt;
+    powerupSpawnTimer -= dt;
   if (powerupSpawnTimer <= 0) {
-  powerups.push({ x: canvas.width + 25, y: 40 + Math.random() * (canvas.height - 80), radius: 15, wobble: Math.random() * 6 });
-  powerupSpawnTimer = 840 + Math.random() * 360;
-  sfx.bonusSpawn();
-}
+    powerups.push({
+      x: isVertical ? 40 + Math.random() * (canvas.width - 80) : canvas.width + 25,
+      y: isVertical ? -25 : 40 + Math.random() * (canvas.height - 80),
+      radius: 15,
+      wobble: Math.random() * 6
+    });
+    powerupSpawnTimer = 840 + Math.random() * 360;
+    sfx.bonusSpawn();
+  }
+
   for (let i = powerups.length - 1; i >= 0; i--) {
     const p = powerups[i];
-    p.x -= currentSpeed * 0.92 * dt;
-    p.y += Math.sin(animTime * 0.06 + p.wobble) * 0.9 * dt;
+    if (isVertical) {
+      p.y += currentSpeed * 0.92 * dt;
+      p.x += Math.sin(animTime * 0.06 + p.wobble) * 0.9 * dt;
+    } else {
+      p.x -= currentSpeed * 0.92 * dt;
+      p.y += Math.sin(animTime * 0.06 + p.wobble) * 0.9 * dt;
+    }
 
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -494,7 +583,7 @@ function updateAndDrawPowerupsAndEffects(dt) {
       showStageBanner(translations[currentLang].hyperBanner);
       createCellBurst(p.x, p.y, 50);
       powerups.splice(i, 1);
-    } else if (p.x + p.radius < -25) {
+    } else if (isVertical ? p.y - p.radius > canvas.height + 25 : p.x + p.radius < -25) {
       powerups.splice(i, 1);
 
     }
@@ -530,6 +619,8 @@ function updateAndDrawPowerupsAndEffects(dt) {
     ctx.strokeText(ft.text, ft.x, ft.y);
     ctx.fillText(ft.text, ft.x, ft.y);
     ctx.restore();
+
+    
   }
 }
 
@@ -538,22 +629,29 @@ let spawnTimer = 0;
 
 function spawnEnemy() {
   const radius = 20 + Math.random() * 16;
-  let y;
-  if (campTime > 75) {
-    y = player.y;
-    campTime = 0;
+  if (isVertical) {
+    const x = campTime > 75 ? player.x : 22 + Math.random() * (canvas.width - 44);
+    if (campTime > 75) campTime = 0;
+    enemies.push({
+      x,
+      y: -radius - 10,
+      radius,
+      wobbleOffset: Math.random() * Math.PI * 2,
+      rotation: Math.random() * Math.PI,
+      rotSpeed: (Math.random() - 0.5) * 0.03
+    });
   } else {
-    y = 16 + Math.random() * (canvas.height - 32);
+    const y = campTime > 75 ? player.y : 16 + Math.random() * (canvas.height - 32);
+    if (campTime > 75) campTime = 0;
+    enemies.push({
+      x: canvas.width + radius + 10,
+      y,
+      radius,
+      wobbleOffset: Math.random() * Math.PI * 2,
+      rotation: Math.random() * Math.PI,
+      rotSpeed: (Math.random() - 0.5) * 0.03
+    });
   }
-
-  enemies.push({
-    x: canvas.width + radius + 10,
-    y,
-    radius,
-    wobbleOffset: Math.random() * Math.PI * 2,
-    rotation: Math.random() * Math.PI,
-    rotSpeed: (Math.random() - 0.5) * 0.03
-  });
 }
 
 function updateAndDrawEnemies(dt) {
@@ -569,8 +667,13 @@ function updateAndDrawEnemies(dt) {
 
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
-    e.x -= currentSpeed * dt;
-    e.y += Math.sin(animTime * 0.04 + e.wobbleOffset) * 0.6 * dt;
+    if (isVertical) {
+      e.y += currentSpeed * dt;
+      e.x += Math.sin(animTime * 0.04 + e.wobbleOffset) * 0.6 * dt;
+    } else {
+      e.x -= currentSpeed * dt;
+      e.y += Math.sin(animTime * 0.04 + e.wobbleOffset) * 0.6 * dt;
+    }
     e.rotation += e.rotSpeed * dt;
 
     ctx.save();
@@ -607,7 +710,10 @@ function updateAndDrawEnemies(dt) {
       return true;
     }
 
-    if (e.x + e.radius < -20) enemies.splice(i, 1);
+    const isOffscreen = isVertical
+      ? e.y - e.radius > canvas.height + 20
+      : e.x + e.radius < -20;
+    if (isOffscreen) enemies.splice(i, 1);
   }
 
   return false;
