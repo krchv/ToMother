@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -13,43 +13,44 @@
     <!-- Верхняя панель с очками и кнопкой паузы -->
     <div id="hud">
       <div class="hud-left">
-        <div class="stat">Счёт: <span id="score">0</span></div>
-        <div class="stat">Уровень: <span id="stage">1</span></div>
-        <div class="stat">Рекорд: <span id="best-score">0</span></div>
+        <div class="stat"><span data-i18n="scoreLabel">Score:</span> <span id="score">0</span></div>
+        <div class="stat"><span data-i18n="levelLabel">Level:</span> <span id="stage">1</span></div>
+        <div class="stat"><span data-i18n="bestLabel">Best:</span> <span id="best-score">0</span></div>
       </div>
-      <button type="button" id="pause-btn" class="icon-btn hidden" title="Пауза (Esc / P)">❚❚</button>
+      <button type="button" id="pause-btn" class="icon-btn hidden" title="Pause (Esc / P)">❚❚</button>
     </div>
 
     <!-- Всплывающее уведомление о новом уровне -->
-    <div id="stage-banner" class="hidden">Уровень 2!</div>
+    <div id="stage-banner" class="hidden">Level 2!</div>
 
     <!-- Стартовое меню -->
     <div id="start-overlay" class="overlay">
+      <button type="button" id="lang-btn" class="lang-toggle" title="Switch Language">🌐 EN</button>
       <h1>ToMother</h1>
-      <p>Уворачивайся от клеток крови и плыви как можно дальше</p>
-      <div class="controls-hint">Управление: <b>W / S</b> или <b>↑ / ↓</b> • Пауза: <b>Esc / P</b></div>
-      <button type="button" id="start-btn">Начать заплыв</button>
+      <p data-i18n="subtitle">Dodge the red blood cells and swim as far as you can</p>
+      <div class="controls-hint" data-i18n-html="controlsHint">Controls: <b>W / S</b> or <b>↑ / ↓</b> • Pause: <b>Esc / P</b></div>
+      <button type="button" id="start-btn" data-i18n="startBtn">Start Swim</button>
     </div>
 
     <!-- Меню паузы -->
     <div id="pause-overlay" class="overlay hidden">
-      <h2>Пауза</h2>
-      <p>Текущий счёт: <span id="pause-score">0</span></p>
+      <h2 data-i18n="pauseTitle">Paused</h2>
+      <p><span data-i18n="currentScore">Current Score:</span> <span id="pause-score">0</span></p>
       <div class="btn-group">
-        <button type="button" id="resume-btn">Продолжить</button>
-        <button type="button" id="pause-restart-btn" class="secondary-btn">Рестарт</button>
-        <button type="button" id="pause-menu-btn" class="secondary-btn">В главное меню</button>
+        <button type="button" id="resume-btn" data-i18n="resumeBtn">Resume</button>
+        <button type="button" id="pause-restart-btn" class="secondary-btn" data-i18n="restartBtn">Restart</button>
+        <button type="button" id="pause-menu-btn" class="secondary-btn" data-i18n="menuBtn">Main Menu</button>
       </div>
     </div>
 
     <!-- Экран проигрыша -->
     <div id="gameover-overlay" class="overlay hidden">
-      <h2>Путь прерван</h2>
-      <p>Твой результат: <span id="final-score">0</span></p>
-      <p class="best-line">Лучший рекорд: <span id="final-best">0</span></p>
+      <h2 data-i18n="gameOverTitle">Journey Ended</h2>
+      <p><span data-i18n="yourScore">Your Score:</span> <span id="final-score">0</span></p>
+      <p class="best-line"><span data-i18n="bestScoreLabel">Best Score:</span> <span id="final-best">0</span></p>
       <div class="btn-group">
-        <button type="button" id="restart-btn">Попробовать снова</button>
-        <button type="button" id="gameover-menu-btn" class="secondary-btn">В главное меню</button>
+        <button type="button" id="restart-btn" data-i18n="tryAgainBtn">Try Again</button>
+        <button type="button" id="gameover-menu-btn" class="secondary-btn" data-i18n="menuBtn">Main Menu</button>
       </div>
     </div>
   </div>

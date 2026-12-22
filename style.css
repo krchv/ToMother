@@ -201,3 +201,20 @@ button:focus {
   background: #ffffff;
   color: #c95b6b;
 }
+
+.lang-toggle {
+  position: absolute;
+  top: 18px;
+  right: 24px;
+  background: rgba(255, 250, 252, 0.85);
+  color: #8c4a5e;
+  padding: 8px 16px;
+  font-size: 14px;
+  border-radius: 99px;
+  box-shadow: 0 4px 12px rgba(180, 100, 125, 0.15);
+}
+
+.lang-toggle:hover {
+  background: #ffffff;
+  color: #c95b6b;
+}

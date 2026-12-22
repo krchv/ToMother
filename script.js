@@ -92,6 +92,70 @@ window.addEventListener('pointercancel', () => {
   pointerY = null;
 });
 
+const langBtn = document.getElementById('lang-btn');
+
+const translations = {
+  en: {
+    langLabel: '🌐 EN',
+    scoreLabel: 'Score:',
+    levelLabel: 'Level:',
+    bestLabel: 'Best:',
+    subtitle: 'Dodge the red blood cells and swim as far as you can',
+    controlsHint: 'Controls: <b>W / S</b> or <b>↑ / ↓</b> • Pause: <b>Esc / P</b>',
+    startBtn: 'Start Swim',
+    pauseTitle: 'Paused',
+    currentScore: 'Current Score:',
+    resumeBtn: 'Resume',
+    restartBtn: 'Restart',
+    menuBtn: 'Main Menu',
+    gameOverTitle: 'Journey Ended',
+    yourScore: 'Your Score:',
+    bestScoreLabel: 'Best Score:',
+    tryAgainBtn: 'Try Again',
+    levelUp: (lvl) => `Level ${lvl}! Speed Up`
+  },
+  ru: {
+    langLabel: '🌐 RU',
+    scoreLabel: 'Счёт:',
+    levelLabel: 'Уровень:',
+    bestLabel: 'Рекорд:',
+    subtitle: 'Уворачивайся от клеток крови и плыви как можно дальше',
+    controlsHint: 'Управление: <b>W / S</b> или <b>↑ / ↓</b> • Пауза: <b>Esc / P</b>',
+    startBtn: 'Начать заплыв',
+    pauseTitle: 'Пауза',
+    currentScore: 'Текущий счёт:',
+    resumeBtn: 'Продолжить',
+    restartBtn: 'Рестарт',
+    menuBtn: 'В главное меню',
+    gameOverTitle: 'Путь прерван',
+    yourScore: 'Твой результат:',
+    bestScoreLabel: 'Лучший рекорд:',
+    tryAgainBtn: 'Попробовать снова',
+    levelUp: (lvl) => `Уровень ${lvl}! Скорость выше`
+  }
+};
+
+let currentLang = localStorage.getItem('toMotherLang') || 'en';
+
+function applyLanguage(lang) {
+  currentLang = lang;
+  localStorage.setItem('toMotherLang', lang);
+  document.documentElement.lang = lang;
+
+  const dict = translations[lang];
+  langBtn.textContent = dict.langLabel;
+
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.getAttribute('data-i18n');
+    if (dict[key]) el.textContent = dict[key];
+  });
+
+  document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-html');
+    if (dict[key]) el.innerHTML = dict[key];
+  });
+}
+
 const player = {
   x: 150,
   y: canvas.height / 2,
@@ -294,7 +358,7 @@ function checkStageProgression() {
     stage++;
     currentSpeed = Math.min(maxGameSpeed, baseSpeed + (stage - 1) * speedStep);
     stageEl.textContent = stage;
-    showStageBanner(`Уровень ${stage}! Скорость выше`);
+    showStageBanner(translations[currentLang].levelUp(stage));
   }
 }
 
@@ -444,3 +508,8 @@ bindButton(resumeBtn, togglePause);
 bindButton(pauseMenuBtn, goToMenu);
 bindButton(gameoverMenuBtn, goToMenu);
 bindButton(pauseRestartBtn, startGame);
+bindButton(langBtn, () => {
+  applyLanguage(currentLang === 'en' ? 'ru' : 'en');
+});
+
+applyLanguage(currentLang);
