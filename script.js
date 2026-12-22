@@ -656,7 +656,7 @@ function updateAndDrawEnemies(dt) {
     spawnTimer = minInterval + Math.random() * 12;
   }
 
-  for (let i = enemies.length - 1; i >= 0; i--) {
+    for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
     if (isVertical) {
       e.y += currentSpeed * dt;
@@ -686,8 +686,9 @@ function updateAndDrawEnemies(dt) {
     ctx.fill();
     ctx.restore();
 
+    const hitRadius = isVertical ? player.radiusY - 2 : player.radiusY - 3;
     const distance = Math.hypot(player.x - e.x, player.y - e.y);
-    if (distance < e.radius + player.radiusY - 3) {
+    if (distance < e.radius + hitRadius) {
       if (hyperTimer > 0) {
         const pts = 50 + hyperCombo * 25;
         hyperCombo++;
@@ -697,6 +698,14 @@ function updateAndDrawEnemies(dt) {
         enemies.splice(i, 1);
         continue;
       }
+      console.log('Убил враг:', {
+        playerX: Math.round(player.x),
+        playerY: Math.round(player.y),
+        enemyX: Math.round(e.x),
+        enemyY: Math.round(e.y),
+        enemyR: Math.round(e.radius),
+        isVertical
+      });
       endGame();
       return true;
     }
@@ -794,6 +803,7 @@ function goToMenu() {
 }
 
 function startGame() {
+  resizeCanvas();
   cancelAnimationFrame(animationId);
   resetInputs();
   resetGameState();
@@ -865,6 +875,7 @@ function gameLoop(timestamp) {
   animationId = requestAnimationFrame(gameLoop);
 }
 
+resizeCanvas();
 updateAndDrawParticles(false);
 player.reset();
 player.draw();
@@ -898,11 +909,8 @@ applyLanguage(currentLang);
 
 const wrapper = document.getElementById('game-wrapper');
 new ResizeObserver(() => {
-  resizeCanvas();
-  if (isVertical && isRunning) {
-    player.y = Math.max(200, canvas.height - 130);
-  }
   if (!isRunning) {
+    resizeCanvas();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     updateAndDrawParticles(false);
     player.reset();
