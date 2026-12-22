@@ -31,9 +31,9 @@ let score = 0;
 let bestScore = Number(localStorage.getItem('toMotherBest')) || 0;
 bestScoreEl.textContent = bestScore;
 
-const baseSpeed = 3.2;
-const speedStep = 0.35;
-const maxGameSpeed = 6.8;
+const baseSpeed = 4.3;
+const speedStep = 0.5;
+const maxGameSpeed = 9.2;
 let currentSpeed = baseSpeed;
 let stage = 1;
 let animTime = 0;
@@ -238,10 +238,14 @@ function spawnEnemy() {
 
 function updateAndDrawEnemies(dt) {
   spawnTimer -= dt;
-  const minInterval = Math.max(22, 44 - stage * 3);
+  const minInterval = Math.max(16, 33 - stage * 2.5);
   if (spawnTimer <= 0) {
     spawnEnemy();
-    spawnTimer = minInterval + Math.random() * 16;
+    // Со 2-го уровня иногда спавним вторую клетку для более плотного потока
+    if (stage >= 2 && Math.random() < 0.35) {
+      spawnEnemy();
+    }
+    spawnTimer = minInterval + Math.random() * 12;
   }
 
   for (let i = enemies.length - 1; i >= 0; i--) {
