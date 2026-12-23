@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>ToMother</title>
-  <link rel="stylesheet" href="style.css?v=1.6">
+  <link rel="stylesheet" href="style.css?v=1.7">
 </head>
 <body>
   <div id="game-wrapper">
@@ -28,11 +28,53 @@
 
     <!-- Стартовое меню -->
     <div id="start-overlay" class="overlay">
-      <button type="button" id="lang-btn" class="lang-toggle" title="Switch Language">🌐 EN</button>
+      <div class="top-bar">
+        <button type="button" id="profile-btn" class="pill-btn">👤 <span id="profile-btn-text" data-i18n="loginBtn">Login</span></button>
+        <div class="top-bar-right">
+          <button type="button" id="leaderboard-btn" class="pill-btn" title="Leaderboard">🏆 <span data-i18n="topBtn">Top 10</span></button>
+          <button type="button" id="lang-btn" class="pill-btn" title="Switch Language">🌐 EN</button>
+        </div>
+      </div>
+
       <h1>ToMother</h1>
       <p data-i18n="subtitle">Dodge the red blood cells and swim as far as you can</p>
       <div class="controls-hint" data-i18n-html="controlsHint">Controls: <b>W / S</b> or <b>↑ / ↓</b> • Pause: <b>Esc / P</b></div>
       <button type="button" id="start-btn" data-i18n="startBtn">Start Swim</button>
+    </div>
+
+    <!-- Модальное окно Входа / Регистрации / Профиля -->
+    <div id="auth-overlay" class="overlay hidden">
+      <div class="modal-card">
+        <h2 id="auth-title" data-i18n="authLoginTitle">Account Login</h2>
+
+        <!-- Форма входа / регистрации -->
+        <div id="auth-form">
+          <input type="email" id="auth-email" placeholder="Email" autocomplete="email">
+          <input type="text" id="auth-username" class="hidden" placeholder="Public Nickname (3-16 chars)" maxlength="16">
+          <input type="password" id="auth-password" placeholder="Password" autocomplete="current-password">
+          <div id="auth-error" class="auth-error hidden"></div>
+          <button type="button" id="auth-submit-btn" data-i18n="signInBtn">Sign In</button>
+          <button type="button" id="auth-switch-btn" class="link-btn" data-i18n="noAccountBtn">No account? Register</button>
+        </div>
+
+        <!-- Информация, если игрок уже вошёл -->
+        <div id="profile-view" class="hidden">
+          <p class="profile-nick">👤 <b id="logged-username">Player</b></p>
+          <p class="profile-sub"><span data-i18n="cloudBestLabel">Cloud Best:</span> <b id="logged-best">0</b></p>
+          <button type="button" id="logout-btn" class="secondary-btn" data-i18n="logoutBtn">Log Out</button>
+        </div>
+
+        <button type="button" id="auth-close-btn" class="secondary-btn" style="margin-top: 10px;" data-i18n="closeBtn">Close</button>
+      </div>
+    </div>
+
+    <!-- Модальное окно Таблицы Лидеров -->
+    <div id="leaderboard-overlay" class="overlay hidden">
+      <div class="modal-card">
+        <h2>🏆 <span data-i18n="leaderboardTitle">Top 10 Players</span></h2>
+        <div id="leaderboard-list" class="leaderboard-list">Loading...</div>
+        <button type="button" id="leaderboard-close-btn" class="secondary-btn" data-i18n="closeBtn">Close</button>
+      </div>
     </div>
 
     <!-- Меню паузы -->
@@ -58,7 +100,7 @@
     </div>
   </div>
 
-    <script src="script.js?v=1.6"></script>
+  <script src="script.js?v=1.7"></script>
 </body>
 </html>
 

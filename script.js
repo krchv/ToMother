@@ -296,6 +296,18 @@ const translations = {
     tryAgainBtn: 'Try Again',
     hyperBanner: 'Hyperactivation! Smash Cells!',
     nearMissText: '+50 Risk!',
+    loginBtn: 'Login',
+    topBtn: 'Top 10',
+    authLoginTitle: 'Account Login',
+    authRegisterTitle: 'Create Account',
+    signInBtn: 'Sign In',
+    signUpBtn: 'Register',
+    noAccountBtn: 'No account? Register',
+    hasAccountBtn: 'Already have an account? Sign In',
+    cloudBestLabel: 'Cloud Best:',
+    logoutBtn: 'Log Out',
+    closeBtn: 'Close',
+    leaderboardTitle: 'Top 10 Players',
     levelUp: (lvl) => `Level ${lvl}! Speed Up`
   },
   ru: {
@@ -317,6 +329,18 @@ const translations = {
     tryAgainBtn: 'Попробовать снова',
     hyperBanner: 'Гиперактивация! Тарань клетки!',
     nearMissText: '+50 Риск!',
+    loginBtn: 'Войти',
+    topBtn: 'Топ 10',
+    authLoginTitle: 'Вход в аккаунт',
+    authRegisterTitle: 'Регистрация',
+    signInBtn: 'Войти',
+    signUpBtn: 'Создать аккаунт',
+    noAccountBtn: 'Нет аккаунта? Регистрация',
+    hasAccountBtn: 'Уже есть аккаунт? Войти',
+    cloudBestLabel: 'Рекорд в облаке:',
+    logoutBtn: 'Выйти',
+    closeBtn: 'Закрыть',
+    leaderboardTitle: 'Топ-10 игроков',
     levelUp: (lvl) => `Уровень ${lvl}! Скорость выше`
   }
 };
@@ -361,7 +385,7 @@ const player = {
     this.tailPoints = [];
     if (isVertical) {
       this.x = canvas.width / 2;
-      this.y = Math.max(200, canvas.height - 130);
+      this.y = Math.max(200, canvas.height - 155);
       lastPlayerPos = this.x;
       for (let i = 0; i < this.tailLength; i++) {
         this.tailPoints.push({ x: this.x, y: this.y + i * 3.5 });
@@ -955,6 +979,7 @@ function endGame() {
     bestScore = finalIntScore;
     localStorage.setItem('toMotherBest', bestScore);
     bestScoreEl.textContent = bestScore;
+    syncScoreToCloud(bestScore);
   }
 
   finalScoreEl.textContent = finalIntScore;
@@ -1034,5 +1059,216 @@ new ResizeObserver(() => {
     player.draw();
   }
 }).observe(wrapper);
+
+  // === SUPABASE DIRECT REST API (БЕЗ ВНЕШНИХ CDN) ===
+  const SUPABASE_URL = 'https://dabvvvydaxzuokysodnm.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_F074RWqxOEbxVizbllZHQA_vx3vUntt';
+
+  let authSession = JSON.parse(localStorage.getItem('toMotherSession') || 'null');
+  let currentProfile = null;
+  let isRegisterMode = false;
+
+  const authOverlay = document.getElementById('auth-overlay');
+  const leaderboardOverlay = document.getElementById('leaderboard-overlay');
+  const profileBtnText = document.getElementById('profile-btn-text');
+  const authTitle = document.getElementById('auth-title');
+  const authForm = document.getElementById('auth-form');
+  const profileView = document.getElementById('profile-view');
+  const authEmail = document.getElementById('auth-email');
+  const authUsername = document.getElementById('auth-username');
+  const authPassword = document.getElementById('auth-password');
+  const authError = document.getElementById('auth-error');
+  const authSubmitBtn = document.getElementById('auth-submit-btn');
+  const authSwitchBtn = document.getElementById('auth-switch-btn');
+
+    async function sbRequest(path, options = {}) {
+    const headers = {
+      'apikey': SUPABASE_KEY,
+      'Content-Type': 'application/json',
+      ...(authSession?.access_token ? { 'Authorization': `Bearer ${authSession.access_token}` } : {}),
+      ...options.headers
+    };
+    const res = await fetch(`${SUPABASE_URL}${path}`, { ...options, headers });
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!res.ok) throw new Error(data?.msg || data?.message || data?.error_description || `Ошибка ${res.status}`);
+    return data;
+  }
+
+  function updateAuthUI() {
+    const dict = translations[currentLang];
+    if (authSession && currentProfile) {
+      profileBtnText.textContent = currentProfile.username;
+      authForm.classList.add('hidden');
+      profileView.classList.remove('hidden');
+      authTitle.textContent = dict.authLoginTitle;
+      document.getElementById('logged-username').textContent = currentProfile.username;
+      document.getElementById('logged-best').textContent = Math.max(bestScore, currentProfile.best_score || 0);
+    } else {
+      profileBtnText.textContent = dict.loginBtn;
+      authForm.classList.remove('hidden');
+      profileView.classList.add('hidden');
+      authTitle.textContent = isRegisterMode ? dict.authRegisterTitle : dict.authLoginTitle;
+      authUsername.classList.toggle('hidden', !isRegisterMode);
+      authSubmitBtn.textContent = isRegisterMode ? dict.signUpBtn : dict.signInBtn;
+      authSwitchBtn.textContent = isRegisterMode ? dict.hasAccountBtn : dict.noAccountBtn;
+    }
+  }
+
+    async function loadUserProfile() {
+    if (!authSession?.user?.id) return;
+    try {
+      const rows = await sbRequest(`/rest/v1/profiles?id=eq.${authSession.user.id}&select=*`);
+      if (rows && rows[0]) {
+        currentProfile = rows[0];
+        if (currentProfile.best_score > bestScore) {
+          bestScore = currentProfile.best_score;
+          localStorage.setItem('toMotherBest', bestScore);
+          bestScoreEl.textContent = bestScore;
+        } else if (bestScore > currentProfile.best_score) {
+          await syncScoreToCloud(bestScore);
+        }
+      } else {
+        const fallbackName = (authSession.user.email || 'Player').split('@')[0].slice(0, 16);
+        const created = await sbRequest('/rest/v1/profiles', {
+          method: 'POST',
+          headers: { 'Prefer': 'return=representation' },
+          body: JSON.stringify({
+            id: authSession.user.id,
+            username: fallbackName,
+            best_score: Math.floor(bestScore)
+          })
+        });
+        if (created && created[0]) currentProfile = created[0];
+      }
+    } catch (err) {
+      console.error('Profile load error:', err);
+      authSession = null;
+      localStorage.removeItem('toMotherSession');
+    }
+    updateAuthUI();
+  }
+
+  async function syncScoreToCloud(newBest) {
+    if (!authSession?.user?.id || !currentProfile) return;
+    if (newBest <= (currentProfile.best_score || 0)) return;
+    try {
+      const rows = await sbRequest(`/rest/v1/profiles?id=eq.${authSession.user.id}`, {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=representation' },
+        body: JSON.stringify({ best_score: newBest, updated_at: new Date().toISOString() })
+      });
+      if (rows && rows[0]) {
+        currentProfile = rows[0];
+        updateAuthUI();
+      }
+    } catch {}
+  }
+
+  async function openLeaderboard() {
+    leaderboardOverlay.classList.remove('hidden');
+    const listEl = document.getElementById('leaderboard-list');
+    listEl.textContent = currentLang === 'ru' ? 'Загрузка...' : 'Loading...';
+    try {
+      const data = await sbRequest('/rest/v1/profiles?select=id,username,best_score&order=best_score.desc&limit=10');
+      if (!data || data.length === 0) {
+        listEl.textContent = currentLang === 'ru' ? 'Пока нет рекордов — стань первым!' : 'No scores yet — be the first!';
+        return;
+      }
+      listEl.innerHTML = data.map((row, idx) => {
+        const isMe = authSession?.user?.id === row.id;
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+        return `<div class="lb-row ${isMe ? 'lb-me' : ''}">
+          <span class="lb-rank">${medal}</span>
+          <span class="lb-name">${row.username.replace(/</g, '&lt;')}</span>
+          <span class="lb-score">${row.best_score}</span>
+        </div>`;
+      }).join('');
+    } catch {
+      listEl.textContent = currentLang === 'ru' ? 'Не удалось загрузить таблицу' : 'Failed to load leaderboard';
+    }
+  }
+
+  bindButton(document.getElementById('profile-btn'), () => {
+    authError.classList.add('hidden');
+    updateAuthUI();
+    authOverlay.classList.remove('hidden');
+  });
+
+  bindButton(document.getElementById('auth-close-btn'), () => authOverlay.classList.add('hidden'));
+  bindButton(document.getElementById('leaderboard-btn'), openLeaderboard);
+  bindButton(document.getElementById('leaderboard-close-btn'), () => leaderboardOverlay.classList.add('hidden'));
+
+  bindButton(authSwitchBtn, () => {
+    isRegisterMode = !isRegisterMode;
+    authError.classList.add('hidden');
+    updateAuthUI();
+  });
+
+  bindButton(authSubmitBtn, async () => {
+    const email = authEmail.value.trim();
+    const password = authPassword.value;
+    const username = authUsername.value.trim();
+    authError.classList.add('hidden');
+
+    if (!email || password.length < 6) {
+      authError.textContent = currentLang === 'ru' ? 'Введите почту и пароль (мин. 6 символов)' : 'Enter email & password (min 6 chars)';
+      authError.classList.remove('hidden');
+      return;
+    }
+
+    authSubmitBtn.disabled = true;
+    try {
+      if (isRegisterMode) {
+        if (username.length < 3) {
+          throw new Error(currentLang === 'ru' ? 'Ник должен быть от 3 символов' : 'Nickname must be at least 3 chars');
+        }
+        const signUpData = await sbRequest('/auth/v1/signup', {
+          method: 'POST',
+          body: JSON.stringify({ email, password })
+        });
+        const session = signUpData.access_token ? signUpData : signUpData.session;
+        const user = signUpData.user || session?.user;
+        if (!session || !user) throw new Error('Отключите Confirm email в настройках Supabase');
+
+        authSession = { access_token: session.access_token, user };
+        localStorage.setItem('toMotherSession', JSON.stringify(authSession));
+
+                try {
+          await sbRequest('/rest/v1/profiles', {
+            method: 'POST',
+            body: JSON.stringify({ id: user.id, username, best_score: Math.floor(bestScore) })
+          });
+        } catch (profErr) {
+          throw new Error(profErr.message.includes('duplicate') ? (currentLang === 'ru' ? 'Этот ник уже занят!' : 'Nickname already taken!') : profErr.message);
+        }
+        await loadUserProfile();
+        authOverlay.classList.add('hidden');
+      } else {
+        const signInData = await sbRequest('/auth/v1/token?grant_type=password', {
+          method: 'POST',
+          body: JSON.stringify({ email, password })
+        });
+        authSession = { access_token: signInData.access_token, user: signInData.user };
+        localStorage.setItem('toMotherSession', JSON.stringify(authSession));
+        await loadUserProfile();
+        authOverlay.classList.add('hidden');
+      }
+    } catch (err) {
+      authError.textContent = err.message;
+      authError.classList.remove('hidden');
+    } finally {
+      authSubmitBtn.disabled = false;
+    }
+  });
+
+  bindButton(document.getElementById('logout-btn'), () => {
+    authSession = null;
+    currentProfile = null;
+    localStorage.removeItem('toMotherSession');
+    updateAuthUI();
+  });
+
+  if (authSession) loadUserProfile();
 
 })();
