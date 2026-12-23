@@ -2,7 +2,7 @@
 
 An atmospheric, minimalist browser arcade runner built with vanilla HTML5 Canvas, CSS3, and JavaScript. Guide your character through a dynamic pastel cellular stream, dodge hostile blood cells, graze past danger for risk bonuses, collect golden fructose drops to unleash Hyperactivation mode, and compete on the global cloud leaderboard.
 
-🎮 **[Play Live on GitHub Pages](https://github.io)**
+🎮 **[Play Live on GitHub Pages](https://krchv.github.io/ToMother/)**
 
 ---
 
@@ -63,6 +63,6 @@ An atmospheric, minimalist browser arcade runner built with vanilla HTML5 Canvas
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com
+   git clone https://github.com/krchv/ToMother
    ```
 2. Open `index.html` in any modern browser (or launch with VS Code **Live Server**).
